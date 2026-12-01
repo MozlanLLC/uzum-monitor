@@ -275,7 +275,11 @@ public class Store extends SQLiteOpenHelper {
                 ev.add(s);
                 nt.add(s);
             }
-            if (prevPrice > 0 && price > 0 && prevPrice != price) {
+            // Uzum: раньше цена с картой читалась как обычная. Если теперь видна цена без карты, а цена с картой
+            // равна прежней «цене» — цена не менялась, просто стало видно обе: уведомлять не о чем.
+            boolean reveal = prevCard <= 0 && cardPrice > 0 && cardPrice == prevPrice && price > prevPrice;
+            if (reveal) ev.add("Видна цена без карты Uzum: " + money(price));
+            if (prevPrice > 0 && price > 0 && prevPrice != price && !reveal) {
                 double pct = (price - prevPrice) * 100.0 / prevPrice;
                 String s = String.format(Locale.US, "Цена %s: %s → %s (%+.1f%%)",
                         price < prevPrice ? "снизилась" : "выросла", money(prevPrice), money(price), pct);

@@ -1,0 +1,117 @@
+(() => {
+  // Читает карточку ОСНОВНОГО товара на странице uzum.uz (мобильная и настольная вёрстка).
+  // Начиная с приложения 1.0.12 и расширения 1.0.12 используется этот файл. Старый extract.js оставлен без
+  // изменений для приложений до 1.0.11: им новое чтение цены без карты пришло бы раньше защиты от ложного
+  // уведомления «Цена выросла», которая есть только в новой сборке.
+  // Блоки находятся по data-test-id, поэтому «похожие товары» в результат не попадают.
+  const q = s => document.querySelector('[data-test-id="' + s + '"]');
+  const qa = s => [...document.querySelectorAll('[data-test-id="' + s + '"]')];
+  const meta = p => { const m = document.querySelector('meta[property="' + p + '"]'); return m ? (m.content || '') : ''; };
+  const num = t => { const m = (t || '').replace(/[\s   ]/g, '').match(/\d+/); return m ? parseInt(m[0], 10) : null; };
+  const txt = e => e ? (e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim() : '';
+
+  const nameEl = q('text__product-name');
+  const priceEl = q('text__product-price');
+  let price = priceEl ? num(txt(priceEl)) : null;
+
+  let oldPrice = null;
+  const oldEl = q('text__product-old-price');
+  if (oldEl) {
+    const n = num(txt(oldEl));
+    if (n && price && n > price) oldPrice = n;
+  } else if (priceEl && price) {
+    const box = priceEl.closest('.price') || priceEl.parentElement;
+    if (box) {
+      for (const e of box.querySelectorAll('*')) {
+        if (priceEl.contains(e) || e.contains(priceEl)) continue;
+        const t = txt(e);
+        if (/^[\d\s  ]+\s*(сум|so.m)?$/i.test(t)) {
+          const n = num(t);
+          if (n && n > price && (oldPrice === null || n < oldPrice)) oldPrice = n;
+        }
+      }
+    }
+  }
+
+  // Цена «с картой Uzum» видна только после входа в аккаунт. Ищем подпись «с картой»
+  // вне карточек похожих товаров и берём число рядом с ней.
+  let cardPrice = null;
+  if (price) {
+    const labels = [...document.querySelectorAll('span,div,p,b,strong')].filter(e =>
+      e.children.length <= 2 && /с картой|karta bilan|kartasi bilan/i.test(e.textContent || '') &&
+      (e.textContent || '').length < 60 && !e.closest('[data-test-id^="product-card"],[data-test-id="block__offer"],[data-test-id="list__products"]'));
+    for (const lab of labels) {
+      let box = lab;
+      for (let i = 0; i < 3 && box && cardPrice === null; i++, box = box.parentElement) {
+        const m = txt(box).match(/(\d[\d\s\u00a0\u202f]{3,})\s*(?:сум|so.m)?\s*(?:с картой|karta)/i);
+        if (m) { const n = num(m[1]); if (n && n < price && n > price * 0.3) cardPrice = n; }
+      }
+      if (cardPrice !== null) break;
+    }
+  }
+
+  // Вошедшему в аккаунт сайт показывает крупно цену С КАРТОЙ Uzum, а обычную — строкой
+  // «Без карты Uzum 36 620 сум» (по-узбекски «Uzum kartasiz …»). Тогда крупное число — цена с картой.
+  // Скрытые варианты цены (класс …hidden) и карточки похожих товаров пропускаем.
+  if (price) {
+    for (const e of document.querySelectorAll('span,div,p')) {
+      if (e.children.length > 2) continue;
+      const t = (e.textContent || '').replace(/\s+/g, ' ');
+      if (t.length > 60 || !/без карты|kartasiz/i.test(t)) continue;
+      if (e.closest('[class*="hidden"],[data-test-id^="product-card"],[data-test-id="block__offer"],[data-test-id="list__products"]')) continue;
+      const m = t.match(/(?:без карты|kartasiz)\D{0,20}(\d[\d\s\u00a0\u202f]*)/i);
+      const n = m ? num(m[1]) : null;
+      if (n && n > price && n < price * 3) {
+        cardPrice = price;
+        price = n;
+        if (oldPrice && oldPrice <= price) oldPrice = null;
+      }
+      break;
+    }
+  }
+
+  let image = '';
+  const photos = q('block__product-photos');
+  if (photos) {
+    const img = photos.querySelector('img.active') || photos.querySelector('img');
+    if (img) image = img.currentSrc || img.getAttribute('src') || '';
+  }
+  const ogImage = meta('og:image');
+
+  const banners = qa('text__product-banner').map(txt);
+  let stock = null;
+  const amountEl = document.querySelector('[availableamount]');
+  if (amountEl && /^\d+$/.test(amountEl.getAttribute('availableamount') || '')) {
+    stock = parseInt(amountEl.getAttribute('availableamount'), 10);
+  } else {
+    for (const b of banners) {
+      const m = b.match(/(?:Можно купить|Остал[оа]сь|Sotuvda|Xarid qilish mumkin)\D{0,12}(\d+)/i);
+      if (m) { stock = parseInt(m[1], 10); break; }
+    }
+  }
+
+  const cartWrap = q('button__add-to-cart');
+  const cartBtn = cartWrap ? (cartWrap.querySelector('button') || cartWrap) : null;
+  const canBuy = !!cartBtn && !cartBtn.disabled;
+
+  const zone = txt(q('block__main-info')) + ' ' + txt(nameEl ? nameEl.parentElement : null) + ' ' +
+    txt(priceEl ? (priceEl.closest('.price') || priceEl.parentElement).parentElement : null);
+  const soldOutText = /нет в наличии|закончился|распродан|sotuvda yo.q|tugadi/i.test(zone);
+
+  const bodyText = txt(document.body).slice(0, 4000);
+  const notFound = !nameEl && /не найден|не существует|topilmadi|mavjud emas/i.test(bodyText);
+  const blocked = !nameEl && /captcha|вы не робот|access denied|доступ ограничен/i.test(bodyText);
+
+  return JSON.stringify({
+    href: location.href,
+    ready: document.readyState,
+    name: txt(nameEl),
+    price: price, oldPrice: oldPrice, cardPrice: cardPrice, image: image, ogImage: ogImage,
+    seller: txt(q('text__shop-title')),
+    variant: [...new Set(qa('text__selected-sku-value').map(txt).filter(Boolean))].join(', '),
+    stock: stock, canBuy: canBuy, soldOutText: soldOutText,
+    ogTitle: meta('og:title'),
+    retailerId: meta('product:retailer_item_id'),
+    notFound: notFound, blocked: blocked
+  });
+})()

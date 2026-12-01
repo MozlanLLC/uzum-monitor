@@ -166,7 +166,7 @@ public final class Sites {
     /** Скрипт из web/, которым читается карточка товара. */
     public static String extractFile(String site) {
         String s = normalize(site);
-        return OZON.equals(s) ? "extract-ozon.js" : WB.equals(s) ? "extract-wb.js" : MC.equals(s) ? "extract-mc.js" : "extract.js";
+        return OZON.equals(s) ? "extract-ozon.js" : WB.equals(s) ? "extract-wb.js" : MC.equals(s) ? "extract-mc.js" : "extract-uzum.js";
     }
 
     /** Адрес принадлежит одному из поддерживаемых сайтов: только такие страницы приложение открывает само. */
