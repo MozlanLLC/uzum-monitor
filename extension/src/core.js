@@ -15,7 +15,7 @@ const Core = (() => {
   const SKU = /[?&]skuId=(\d+)/;
   const SITES = {
     uzum: {
-      name: 'Uzum', extract: 'extract.js', image: /^https:\/\/images\.uzum\.uz\//,
+      name: 'Uzum', extract: 'extract-uzum.js', image: /^https:\/\/images\.uzum\.uz\//,
       path: /\/product\/(?:[^\/?#]*?-)?(\d+)\/?(?:[?#].*)?$/,
       hint: 'uzum.uz/ru/product/название-123456',
       clean(url, m) {
@@ -229,7 +229,11 @@ const Core = (() => {
       ev.push('Начало наблюдения');
     } else {
       if (prevInStock !== inStock) { const s = inStock ? 'Появился в наличии' : 'Нет в наличии'; ev.push(s); nt.push(s); }
-      if (prevPrice > 0 && price > 0 && prevPrice !== price) {
+      // Uzum: раньше цена с картой читалась как обычная. Если теперь видна цена без карты, а цена с картой
+      // равна прежней «цене» — цена не менялась, просто стало видно обе: уведомлять не о чем.
+      const reveal = prevCard <= 0 && cardPrice > 0 && cardPrice === prevPrice && price > prevPrice;
+      if (reveal) ev.push('Видна цена без карты Uzum: ' + money(price));
+      if (prevPrice > 0 && price > 0 && prevPrice !== price && !reveal) {
         const pct = (price - prevPrice) * 100 / prevPrice;
         const s = 'Цена ' + (price < prevPrice ? 'снизилась' : 'выросла') + ': ' + money(prevPrice) + ' → ' + money(price)
           + ' (' + (pct > 0 ? '+' : '') + pct.toFixed(1) + '%)';

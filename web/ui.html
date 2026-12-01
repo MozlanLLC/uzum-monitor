@@ -161,7 +161,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const store={get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }};
 // Номер сборки приложения, начиная с которой работают все функции интерфейса.
 // Увеличивается только когда меняется код в android/ и без нового APK что-то не заработает.
-const NEED_APP=11;
+const NEED_APP=12;
 const HAS=m=>!!(window.Android&&typeof Android[m]==='function');
 // Тот же интерфейс работает в расширении для браузера: там window.Android подставляет extension/src/shim.js
 const EXT=!!(window.Android&&Android.platform==='ext');
@@ -288,6 +288,19 @@ function favOzon(){
     items.push({url:'https://www.ozon.uz'+m[1]+'/', title, price:pm?pm[0].replace(/so[ʻ'’`]?m/i,'сум'):(/нет в наличии/i.test(all)?'нет в наличии':''), image:img?(img.currentSrc||img.getAttribute('src')||'').split('?')[0]:''}); }
   return JSON.stringify({items, who:'in'});
 }
+// Короткая ссылка Ozon (ozon.uz/t/…, так делится приложение Ozon): открываем её и ждём, куда сайт перекинет
+function shortScript(){
+  const W=window; W.__t0=W.__t0||Date.now(); const el=(Date.now()-W.__t0)/1000;
+  if(/\/product\//.test(location.pathname)) return location.href;
+  return el<20?null:'';
+}
+const SHORT=/(?:https?:\/\/)?(?:www\.)?ozon\.uz\/t\/[A-Za-z0-9_-]+/i;
+// Добавляет товар по тексту со ссылкой; короткую ссылку сначала раскрывает. cb получает ответ addProduct.
+function addLink(text,cb){ const m=String(text||'').match(SHORT);
+  if(!m){ cb(call('addProduct',text)); return; }
+  runOnPage(/^https?:/i.test(m[0])?m[0]:'https://'+m[0],shortScript,r=>{
+    cb(r?call('addProduct',r):{error:'Не удалось открыть короткую ссылку Ozon. Откройте товар на сайте и скопируйте ссылку из адресной строки.'}); }); }
+window.addShared=text=>addLink(text,r=>{ if(r&&r.error){ $('#addsheet').hidden=false; $('#u').value=text; $('#msg').textContent=r.error; } refresh(true); });
 // Избранное Wildberries: страница /lk/favorites
 function favWb(){
   const W=window; W.__t0=W.__t0||Date.now(); const el=(Date.now()-W.__t0)/1000;
@@ -423,7 +436,7 @@ function sorted(list){
   return a;
 }
 const matches=p=>{ const q=query.trim().toLowerCase(); return !q||[p.name,p.seller,p.variant,SITE_NAMES[siteOf(p)]].some(t=>String(t||'').toLowerCase().indexOf(q)>=0); };
-const newVer=()=>outdated()?`<div class="card newver"><b>Вышла новая версия приложения</b><p class="note" style="margin:6px 0 8px">В ней исправлено зависание проверок: старая версия может перестать проверять цены, пока её не перезапустить. Ставится поверх, список товаров сохранится.</p><a href="${APK}">Скачать новую версию</a></div>`:'';
+const newVer=()=>outdated()?`<div class="card newver"><b>Вышла новая версия приложения</b><p class="note" style="margin:6px 0 8px">В ней исправлено чтение цен Uzum после входа в аккаунт и зависание проверок. Ставится поверх, список товаров сохранится.</p><a href="${APK}">Скачать новую версию</a></div>`:'';
 const cheaper=p=>p.last_ok&&p.first_price&&p.price&&p.price<p.first_price;
 const inStock=p=>p.last_ok&&p.in_stock&&p.status!=='not_found';
 const outOf=p=>p.last_ok&&(!p.in_stock||p.status==='not_found');
@@ -666,9 +679,10 @@ $('#menu').addEventListener('click',e=>{ if(e.target.id==='menu'){ $('#menu').hi
 $('#menu').addEventListener('change',e=>{ const t=e.target; if(!sizePick) return;
   if(t.dataset.size){ sizePick.sel[t.dataset.size]=t.checked; drawMenu(); }
   if(t.id==='srep') sizePick.replace=t.checked; });
-$('#f').addEventListener('submit',e=>{ e.preventDefault(); $('#msg').textContent='';
-  const r=call('addProduct',$('#u').value); if(r&&r.error){ $('#msg').textContent=r.error; return; }
-  $('#u').value=''; $('#addsheet').hidden=true; refresh(true); });
+$('#f').addEventListener('submit',e=>{ e.preventDefault(); const v=$('#u').value;
+  $('#msg').textContent=SHORT.test(v)?'Открываю короткую ссылку…':'';
+  addLink(v,r=>{ if(r&&r.error){ $('#msg').textContent=r.error; return; }
+    $('#msg').textContent=''; $('#u').value=''; $('#addsheet').hidden=true; refresh(true); }); });
 $('#view').addEventListener('click',e=>{
   const m=e.target.closest('[data-menu]'); if(m){ openMenu(Number(m.dataset.menu)); return; }
   const b=e.target.closest('button');

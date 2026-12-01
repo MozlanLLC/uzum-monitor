@@ -98,11 +98,20 @@ public class MainActivity extends Activity {
         handleShare(intent);
     }
 
+    private static final java.util.regex.Pattern SHORT_OZON = java.util.regex.Pattern.compile("ozon\\.uz/t/[A-Za-z0-9_-]+", java.util.regex.Pattern.CASE_INSENSITIVE);
+
     /** «Поделиться» из приложения Uzum или браузера → товар добавляется в список. */
     private void handleShare(Intent intent) {
         if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
         String text = intent.getStringExtra(Intent.EXTRA_TEXT);
         intent.setAction(Intent.ACTION_MAIN);
+        // короткую ссылку Ozon (ozon.uz/t/…) раскрывает интерфейс: открывает её и берёт адрес товара
+        if (text != null && SHORT_OZON.matcher(text).find() && web != null) {
+            final String t = text;
+            web.postDelayed(() -> web.evaluateJavascript("window.addShared&&window.addShared(" + JSONObject.quote(t) + ")", null), 1500);
+            Toast.makeText(this, "Открываю ссылку Ozon…", Toast.LENGTH_SHORT).show();
+            return;
+        }
         try {
             long id = Store.get(this).addProduct(text);
             CheckService.start(this, id);
