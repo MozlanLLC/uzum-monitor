@@ -1,5 +1,5 @@
 {
   "version": 21,
   "files": ["ui.html", "extract.js", "extract-uzum.js", "extract-ozon.js", "extract-wb.js", "extract-mc.js"],
-  "notes": "Uzum: после входа в аккаунт обычная цена и цена с картой читаются правильно"
+  "notes": "Uzum: после входа в аккаунт обычная цена и цена с картой читаются правильно. Ozon: принимаются короткие ссылки ozon.uz/t/…"
 }
