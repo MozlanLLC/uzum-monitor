@@ -33,6 +33,7 @@
   "host_permissions": [
     "https://uzum.uz/*",
     "https://www.uzum.uz/*",
+    "https://id.uzum.uz/*",
     "https://ozon.uz/*",
     "https://www.ozon.uz/*",
     "https://wildberries.uz/*",

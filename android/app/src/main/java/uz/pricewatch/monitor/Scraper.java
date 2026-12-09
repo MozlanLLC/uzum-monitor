@@ -220,6 +220,8 @@ public class Scraper {
         if (last == null || last.optString("name").isEmpty()) {
             if (any != null && any.optBoolean("blocked")) {
                 cb.done("error", null, "Сайт показал проверку «вы не робот». Откройте товар в браузере телефона и попробуйте позже.");
+            } else if (any != null && any.optBoolean("relogin")) {
+                cb.done("error", null, "Uzum не пустил на страницу товара: устарел вход в аккаунт. Откройте «Аккаунты» → Uzum, войдите заново и повторите проверку.");
             } else if (any != null && Sites.pageProductId(site, any.optString("href")) != productId
                     && any.optString("href").startsWith("http")) {
                 cb.done("error", null, "Сайт открыл другую страницу вместо товара.");

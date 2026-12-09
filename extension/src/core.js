@@ -190,6 +190,9 @@ const Core = (() => {
       if (any && any.blocked) {
         return { status: 'error', message: 'Сайт показал проверку «вы не робот». Откройте товар в браузере и попробуйте позже.' };
       }
+      if (any && any.relogin) {
+        return { status: 'error', message: 'Uzum не пустил на страницу товара: устарел вход в аккаунт. Откройте «Аккаунты» → Uzum, войдите заново и повторите проверку.' };
+      }
       if (any && pageProductId(site, any.href) !== productId && String(any.href || '').startsWith('http')) {
         return { status: 'error', message: 'Сайт открыл другую страницу вместо товара.' };
       }
