@@ -6,7 +6,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.View;
+import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -34,6 +37,8 @@ public class Scraper {
     /** Жёсткий предел на товар: если браузер перестал отвечать, обычный предел в 45 с не сработает. */
     private static final long HARD_TIMEOUT_MS = TIMEOUT_MS + 15000;
     private static final long POLL_MS = 800;
+    /** Главная страница не открылась (ошибка сети или переадресации) — выставляет WebViewClient. */
+    private boolean pageFailed;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Context ctx;
     private WebView web;
@@ -42,6 +47,7 @@ public class Scraper {
     private Runnable abort;
 
     private static class Run {
+        int recovered;
         JSONObject last;
         String prevKey;
         int stable;
@@ -62,6 +68,12 @@ public class Scraper {
         s.setBlockNetworkImage(true);   // картинки не грузим — нужны только их адреса
         s.setMediaPlaybackRequiresUserGesture(true);
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                // страница не открылась (например, Uzum зациклил переадресацию на id.uzum.uz) — см. fetch
+                if (request != null && request.isForMainFrame()) pageFailed = true;
+            }
+
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 // Android выгрузил движок браузера (например, не хватило памяти). Без этого приложение бы упало,
@@ -159,6 +171,7 @@ public class Scraper {
             cb.done("error", null, "Не удалось запустить встроенный браузер (Android System WebView).");
             return;
         }
+        pageFailed = false;
         web.loadUrl(url);
         handler.postDelayed(new Runnable() {
             @Override
@@ -170,6 +183,26 @@ public class Scraper {
                     public void onReceiveValue(String value) {
                         if (my != generation) return;
                         JSONObject d = parse(value);
+                        // С декабря 2026 Uzum при устаревшем входе перекидывает товар на id.uzum.uz, а там страница
+                        // застревает или не открывается. Один раз за товар: убираем куки входа (сайт сам восстановит их
+                        // из своего хранилища на главной), открываем главную и через 7 с — снова товар.
+                        boolean stuck = pageFailed || (d != null && d.optString("href").startsWith("https://id.uzum.uz/"));
+                        if (stuck && Sites.UZUM.equals(site) && run.recovered == 0 && web != null) {
+                            run.recovered++;
+                            pageFailed = false;
+                            clearUzumLogin();
+                            web.loadUrl("https://uzum.uz/ru");
+                            handler.postDelayed(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (my != generation || web == null) return;
+                                    pageFailed = false;
+                                    web.loadUrl(url);
+                                    handler.postDelayed(self, 1500);
+                                }
+                            }, 7000);
+                            return;
+                        }
                         if (d != null && Sites.pageProductId(site, d.optString("href")) == productId) {
                             run.last = d;
                             if (d.optBoolean("notFound") && "complete".equals(d.optString("ready"))) {
@@ -203,6 +236,20 @@ public class Scraper {
                 });
             }
         }, 1500);
+    }
+
+    /** Убирает куку access_token Uzum (их бывает две с разными доменами — тогда сайт путается). */
+    private static void clearUzumLogin() {
+        try {
+            CookieManager cm = CookieManager.getInstance();
+            for (String dom : new String[]{"", "; Domain=uzum.uz", "; Domain=.uzum.uz"}) {
+                for (String path : new String[]{"/", "/ru", "/uz", "/ru/", "/uz/"}) {
+                    cm.setCookie("https://uzum.uz", "access_token=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=" + path + dom);
+                }
+            }
+            cm.flush();
+        } catch (Exception ignored) {
+        }
     }
 
     private static JSONObject parse(String value) {

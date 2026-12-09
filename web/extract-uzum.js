@@ -22,6 +22,13 @@
       return JSON.stringify({ href: location.href, ready: document.readyState, name: '', relogin: true });
     }
     if (st && st.back && location.hostname === 'uzum.uz') {
+      // две куки access_token с разными доменами сбивают сайт с толку — убираем обе, сайт поставит заново
+      if (!st.wiped && (document.cookie.match(/(?:^|;\s*)access_token=/g) || []).length > 1) {
+        for (const d of ['', '; domain=uzum.uz', '; domain=.uzum.uz']) {
+          for (const pth of ['/', '/ru', '/uz']) document.cookie = 'access_token=; max-age=0; path=' + pth + d;
+        }
+        st.wiped = 1; window.name = 'pm-sso:' + JSON.stringify(st);
+      }
       let fresh = false;
       try {
         const part = (localStorage.getItem('auth_sdk_access_token') || '').split('.')[1];
