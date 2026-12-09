@@ -370,11 +370,21 @@ function diagScript(){
   const pe=document.querySelector('[data-test-id="text__product-price"]');
   if(!pe&&el<15) return null; if(el<5) return null;
   const clean=e=>e?e.outerHTML.replace(/<svg[\s\S]*?<\/svg>/g,'').replace(/ data-v-[a-z0-9]+=""/g,'').replace(/ style="[^"]*"/g,''):'';
-  const out={title:document.title, w:innerWidth, ids:[...new Set([...document.querySelectorAll('[data-test-id]')].map(e=>e.getAttribute('data-test-id')).filter(s=>!/^product-card/.test(s)))].join(' ')};
+  let nav={}; try{ const n=performance.getEntriesByType('navigation')[0]; nav={redirects:n.redirectCount,type:n.type,status:n.responseStatus}; }catch(e){}
+  const out={href:location.protocol+'//'+location.host+location.pathname+(location.search?' (?…)':''), title:document.title, w:innerWidth, nav,
+    text:(document.body?(document.body.innerText||''):'').replace(/\s+/g,' ').trim().slice(0,300), ids:[...new Set([...document.querySelectorAll('[data-test-id]')].map(e=>e.getAttribute('data-test-id')).filter(s=>!/^product-card/.test(s)))].join(' ')};
   let box=pe; for(let i=0;i<3&&box&&box.parentElement;i++) box=box.parentElement;
   out.priceBlock=clean(box).slice(0,3500);
   out.card=[...document.querySelectorAll('span,div,p')].filter(e=>e.children.length<=2&&/с картой|без карты|karta/i.test(e.textContent||'')&&(e.textContent||'').length<60&&!e.closest('[data-test-id^="product-card"]')).slice(0,3).map(e=>clean(e.parentElement&&e.parentElement.parentElement||e).slice(0,1500));
   return JSON.stringify(out);
+}
+// Диагностика: что открылось вместо главной Uzum (адрес, текст ошибки встроенного браузера)
+function homeDiagScript(){
+  const W=window; W.__t0=W.__t0||Date.now(); const el=(Date.now()-W.__t0)/1000;
+  if(el<7||(document.readyState!=='complete'&&el<15)) return null;
+  let exp=''; try{ const part=(localStorage.getItem('auth_sdk_access_token')||'').split('.')[1]; if(part) exp=new Date(JSON.parse(atob(part.replace(/-/g,'+').replace(/_/g,'/'))).exp*1000).toISOString(); }catch(e){}
+  return JSON.stringify({href:location.protocol+'//'+location.host+location.pathname, title:document.title.slice(0,80), tokenExp:exp, now:new Date().toISOString(),
+    accessCookies:(document.cookie.match(/(?:^|;\s*)access_token=/g)||[]).length, text:(document.body?(document.body.innerText||''):'').replace(/\s+/g,' ').trim().slice(0,200)});
 }
 function acctDiagScript(){
   const W=window; W.__t0=W.__t0||Date.now(); const el=(Date.now()-W.__t0)/1000;
@@ -704,9 +714,11 @@ $('#view').addEventListener('click',e=>{
     if(b.id==='testn') Android.testNotify();
     if(b.id==='exp') Android.exportData();
     if(b.id==='imp') Android.importData();
-    if(b.id==='diagb'){ diag='Собираю данные…'; refresh(true); runOnPage(S.products.find(p=>siteOf(p)==='uzum').url,diagScript,r=>{ const page=r||'Страница не ответила.';
+    if(b.id==='diagb'){ diag='Собираю данные…'; refresh(true); const pu=S.products.find(p=>siteOf(p)==='uzum').url;
+      runOnPage(pu,diagScript,r1=>{ runOnPage('https://uzum.uz/ru',homeDiagScript,h=>{ runOnPage(pu,diagScript,r2=>{
+      const page='--- товар, 1-я попытка ---\n'+(r1||'Страница не ответила.')+'\n--- главная ---\n'+(h||'Страница не ответила.')+'\n--- товар после главной ---\n'+(r2||'Страница не ответила.');
       runOnPage(WISHES,acctDiagScript,w=>{ let ck=''; try{ if(HAS('uzumCookieNames')) ck=Android.uzumCookieNames(); }catch(e){}
-        diag=page+'\n\n--- аккаунт: страница избранного ---\n'+(w||'Страница не ответила.')+'\n--- имена cookie (без значений) ---\n'+(ck||'нет данных')+'\n--- приложение ---\n'+JSON.stringify({app:S.info.app,web:S.info.web,acct:acct.state}); refresh(true); }); }); }
+        diag=page+'\n\n--- аккаунт: страница избранного ---\n'+(w||'Страница не ответила.')+'\n--- имена cookie (без значений) ---\n'+(ck||'нет данных')+'\n--- приложение ---\n'+JSON.stringify({app:S.info.app,web:S.info.web,acct:acct.state}); refresh(true); }); }); }); }); }
     if(b.id==='diagcopy'){ Android.copy(diag); b.textContent='Скопировано'; }
     if(b.id==='diagclose'){ diag=''; refresh(true); }
     return;
