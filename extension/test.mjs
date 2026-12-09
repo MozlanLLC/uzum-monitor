@@ -207,4 +207,21 @@ test('кешбэк', () => {
   assert.equal(back.items[0].product.cashback_set, '5%'); assert.equal(back.items[0].product.site, 'mc');
 });
 
+test('Uzum: стала видна цена без карты — без ложного «Цена выросла»', () => {
+  let p = Core.newProduct('https://uzum.uz/ru/product/nezamerzayka-555', [], 1), checks = [];
+  const step = res => { const r = Core.applyResult(p, checks, Object.assign({ name: 'Т', old_price: 100000, in_stock: true, stock: 2 }, res), {});
+    p = r.product; checks = checks.concat([r.check]); return r; };
+  step({ price: 32920, card_price: 0 });                       // старая версия: цена с картой записана как обычная
+  let r = step({ price: 36620, card_price: 32920 });          // новая версия видит обе цены
+  assert.equal(r.notify, ''); assert.equal(r.event, 'Видна цена без карты Uzum: 36 620 сум');
+  r = step({ price: 36620, card_price: 31000 });              // дальше изменения цены с картой — как обычно
+  assert.equal(r.notify, 'Цена с картой: 32 920 сум → 31 000 сум');
+  r = step({ price: 39000, card_price: 31000 });
+  assert.match(r.notify, /^Цена выросла: 36 620 сум → 39 000 сум/);
+  // настоящий рост без цены с картой по-прежнему приходит уведомлением
+  let q = Core.newProduct('https://uzum.uz/ru/product/a-10', [], 2), qc = [];
+  for (const pr of [1000, 1200]) { const x = Core.applyResult(q, qc, { name: 'Т', price: pr, card_price: 0, in_stock: true }, {}); q = x.product; qc = qc.concat([x.check]); r = x; }
+  assert.match(r.notify, /Цена выросла/);
+});
+
 console.log(`\nВсе проверки пройдены: ${n}`);
