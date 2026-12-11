@@ -1,5 +1,5 @@
 {
-  "version": 22,
+  "version": 23,
   "files": ["ui.html", "extract.js", "extract-uzum.js", "extract-ozon.js", "extract-wb.js", "extract-mc.js"],
-  "notes": "Диагностика Uzum подробнее: какой адрес открылся вместо товара"
+  "notes": "Цена с картой теперь главная (крупно), цена без карты — строкой ниже"
 }
