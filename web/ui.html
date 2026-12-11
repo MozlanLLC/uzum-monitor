@@ -49,6 +49,9 @@ main{padding:0 14px 170px}
 .price{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .oldl{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
 .cardp{font-size:12.5px;color:var(--acc);font-weight:600}
+.price.oncard{color:var(--acc)}
+.price .plbl{font-size:12.5px;font-weight:600;letter-spacing:0;margin-left:4px}
+.nocard{color:var(--mute);font-size:12.5px;font-variant-numeric:tabular-nums}
 .cb{font-size:12.5px;color:var(--good);font-weight:600}
 .tag.lbl{background:#d81b23;color:#fff}
 .status.paused{background:var(--warn-bg,#fff4d6);border-radius:12px;padding:8px 10px}
@@ -166,7 +169,8 @@ const HAS=m=>!!(window.Android&&typeof Android[m]==='function');
 // Тот же интерфейс работает в расширении для браузера: там window.Android подставляет extension/src/shim.js
 const EXT=!!(window.Android&&Android.platform==='ext');
 // Сайты, за товарами которых умеет следить эта сборка. Старые сборки приложения знают только Uzum.
-const SITE_NAMES={uzum:'Uzum',ozon:'Ozon',wb:'Wildberries',mc:'MCosmetic'}, CARD_LABEL={uzum:'с картой Uzum',ozon:'с Ozon Картой',wb:'с WB Кошельком',mc:'с картой'};
+const SITE_NAMES={uzum:'Uzum',ozon:'Ozon',wb:'Wildberries',mc:'MCosmetic'}, CARD_LABEL={uzum:'с картой Uzum',ozon:'с Ozon Картой',wb:'с WB Кошельком',mc:'с картой'},
+  NOCARD_LABEL={uzum:'Без карты Uzum',ozon:'Без Ozon Карты',wb:'Без WB Кошелька',mc:'Без карты'};
 const LOGIN={uzum:'https://uzum.uz/ru/wishes',ozon:'https://www.ozon.uz/',wb:'https://www.wildberries.uz/security/login',mc:'https://www.mcosmetic.uz/cabinet'};
 const MULTI=HAS('sites');
 // Сайты, которые знает установленная сборка (приложение 1.0.8 — без MCosmetic)
@@ -469,10 +473,11 @@ function card(p){
   <button class="more" type="button" data-menu="${p.id}" aria-label="Действия с товаром"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button></div>
   ${p.variant?`<div class="var">${esc(p.variant)}</div>`:''}
   ${sub?`<div class="sub">${sub}</div>`:''}
-  ${has?`<div class="prow"><div class="pcol"><div class="price">${money(p.price)}</div>
-  ${p.card_price?`<div class="cardp">${money(p.card_price)} ${CARD_LABEL[site]}</div>`:''}
+  ${has?`<div class="prow"><div class="pcol">${p.card_price&&p.card_price<p.price
+    ?`<div class="price oncard">${money(p.card_price)}<span class="plbl">${CARD_LABEL[site]}</span></div><div class="nocard">${NOCARD_LABEL[site]}: ${money(p.price)}</div>`
+    :`<div class="price">${money(p.price)}</div>${p.card_price?`<div class="cardp">${money(p.card_price)} ${CARD_LABEL[site]}</div>`:''}`}
   ${(()=>{ const c=cbOf(p); return c?`<div class="cb">Кешбэк ${c.pct!=null?pctText(c.pct)+' · ':''}${money(c.sum)}${c.own?' · указан вами':''}</div>`:''; })()}
-  ${p.old_price?`<div class="oldl"><s>${num(p.old_price)}</s> · скидка ${Math.round((1-p.price/p.old_price)*100)}%</div>`:''}</div>${spark(hist[p.id]&&hist[p.id].checks)}</div>`:''}
+  ${p.old_price?`<div class="oldl"><s>${num(p.old_price)}</s> · скидка ${Math.round((1-best(p)/p.old_price)*100)}%</div>`:''}</div>${spark(hist[p.id]&&hist[p.id].checks)}</div>`:''}
   </div></div>
   <div class="tags">${tags.join('')}${has?`<span class="when">проверено ${when(p.last_ok)}</span>`:''}</div>
   ${p.error?`<div class="err">Проверка ${when(p.last_try)} не удалась: ${esc(p.error)}${has?' Показаны прошлые данные.':''}</div>`:''}
